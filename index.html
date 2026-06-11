@@ -1,0 +1,1607 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IntelliBox — Приватный ИИ у вас дома</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --black: #000000;
+            --white: #ffffff;
+            --gray: #888888;
+            --dark-gray: #1a1a1a;
+            --glow: #ffffff;
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            font-weight: 600;
+            background-color: var(--black);
+            color: var(--white);
+            overflow-x: hidden;
+            line-height: 1.6;
+        }
+
+        @keyframes glow {
+            0%, 100% {
+                box-shadow: 0 0 20px rgba(255, 255, 255, 0.4),
+                            0 0 40px rgba(255, 255, 255, 0.2),
+                            0 0 60px rgba(255, 255, 255, 0.05);
+            }
+            50% {
+                box-shadow: 0 0 30px rgba(255, 255, 255, 0.7),
+                            0 0 60px rgba(255, 255, 255, 0.4),
+                            0 0 90px rgba(255, 255, 255, 0.2);
+            }
+        }
+
+        @keyframes textGlow {
+            0%, 100% {
+                text-shadow: 0 0 10px rgba(255, 255, 255, 0.4),
+                             0 0 20px rgba(255, 255, 255, 0.2);
+            }
+            50% {
+                text-shadow: 0 0 20px rgba(255, 255, 255, 0.7),
+                             0 0 30px rgba(255, 255, 255, 0.4),
+                             0 0 40px rgba(255, 255, 255, 0.2);
+            }
+        }
+
+        @keyframes borderGlow {
+            0%, 100% {
+                border-color: rgba(255, 255, 255, 0.25);
+                box-shadow: 0 0 10px rgba(255, 255, 255, 0.15),
+                            inset 0 0 10px rgba(255, 255, 255, 0.05);
+            }
+            50% {
+                border-color: rgba(255, 255, 255, 0.7);
+                box-shadow: 0 0 30px rgba(255, 255, 255, 0.4),
+                            inset 0 0 20px rgba(255, 255, 255, 0.15);
+            }
+        }
+
+        .glow {
+            animation: glow 3s ease-in-out infinite;
+        }
+
+        .text-glow {
+            animation: textGlow 3s ease-in-out infinite;
+        }
+
+        /* Navigation */
+        nav {
+            position: fixed;
+            top: 0;
+            width: 100%;
+            padding: 1.5rem 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 1000;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .logo {
+            font-weight: 800;
+            font-size: 1.5rem;
+            letter-spacing: 2px;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 2.5rem;
+        }
+
+        .nav-links a {
+            color: var(--white);
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+            position: relative;
+            letter-spacing: 0.5px;
+        }
+
+        .nav-links a::after {
+            content: '';
+            position: absolute;
+            bottom: -6px;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: var(--white);
+            transition: width 0.3s;
+            box-shadow: 0 0 10px var(--white);
+            border-radius: 2px;
+        }
+
+        .nav-links a:hover::after {
+            width: 100%;
+        }
+
+        /* Hero Section */
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 5%;
+            padding-top: 80px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(ellipse at 70% 50%, rgba(255,255,255,0.03) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .hero-content {
+            flex: 1;
+            max-width: 600px;
+            z-index: 10;
+        }
+
+        .hero h1 {
+            font-size: 4rem;
+            font-weight: 800;
+            margin-bottom: 1.5rem;
+            line-height: 1.05;
+            letter-spacing: -3px;
+        }
+
+        .hero p {
+            font-size: 1.1rem;
+            color: var(--gray);
+            margin-bottom: 2.5rem;
+            font-weight: 500;
+            line-height: 1.8;
+            max-width: 500px;
+        }
+
+        .cta-container {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        /* =========== HERO LOGO =========== */
+        .hero-logo-wrap {
+            display: flex;
+            align-items: center;
+            gap: 1.2rem;
+            margin-bottom: 2rem;
+        }
+
+        .hero-logo {
+            width: 60px;
+            height: 60px;
+            position: relative;
+            flex-shrink: 0;
+            animation: logoSlideIn 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both;
+        }
+
+        .hero-logo-inner {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            animation: logoFloat 4s ease-in-out 1.5s infinite;
+        }
+
+        .hero-logo-inner::after {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 20px;
+            background: radial-gradient(circle at 70% 80%, rgba(255,255,255,0.2), transparent 70%);
+            opacity: 0;
+            animation: logoGlowPulse 3s ease-in-out 1.5s infinite;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .hero-logo .logo-rect {
+            width: 100%;
+            height: 100%;
+            border-radius: 14px;
+            border: 2px solid rgba(255, 255, 255, 0.85);
+            background: rgba(255, 255, 255, 0.07);
+            position: relative;
+            backdrop-filter: blur(4px);
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.08),
+                        inset 0 0 20px rgba(255, 255, 255, 0.04);
+        }
+
+        .hero-logo .logo-rect::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, transparent 40%, rgba(255,255,255,0.12) 100%);
+            border-radius: 12px;
+        }
+
+        .hero-logo .logo-initials {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Montserrat', sans-serif;
+            font-weight: 800;
+            font-size: 1rem;
+            letter-spacing: 0;
+            color: rgba(255,255,255,0.5);
+        }
+
+        .hero-logo .logo-dot {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--white);
+            bottom: 9px;
+            box-shadow: 0 0 8px rgba(255,255,255,0.6);
+        }
+
+        .hero-logo .logo-dot--right {
+            right: 9px;
+        }
+
+        .hero-logo .logo-dot--left {
+            right: 23px;
+            opacity: 0.5;
+            width: 8px;
+            height: 8px;
+            bottom: 10px;
+        }
+
+        @keyframes logoSlideIn {
+            0% { opacity: 0; transform: translateX(-40px) rotate(-8deg); }
+            100% { opacity: 1; transform: translateX(0) rotate(0deg); }
+        }
+
+        @keyframes logoFloat {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-7px); }
+        }
+
+        @keyframes logoGlowPulse {
+            0%, 100% { opacity: 0; }
+            50% { opacity: 1; }
+        }
+
+        .hero-logo-label {
+            font-size: 1rem;
+            font-weight: 500;
+            color: var(--gray);
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            opacity: 0;
+            transform: translateX(-20px);
+            animation: logoSlideIn 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.4s forwards;
+        }
+
+        /* =========== BUTTONS =========== */
+        .btn {
+            font-family: 'Montserrat', sans-serif;
+            font-weight: 700;
+            font-size: 0.9rem;
+            padding: 1rem 2.5rem;
+            border: 2px solid var(--white);
+            background: transparent;
+            color: var(--white);
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            border-radius: 16px;
+            transform-style: preserve-3d;
+            transition: transform 0.15s ease-out, box-shadow 0.3s, background 0.3s, color 0.3s;
+            animation: borderGlow 3s ease-in-out infinite;
+            will-change: transform;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            inset: -3px;
+            border-radius: 19px;
+            background: radial-gradient(
+                circle 80px at var(--mx, 50%) var(--my, 50%),
+                rgba(255, 255, 255, 0.7),
+                rgba(255, 255, 255, 0.15) 35%,
+                transparent 65%
+            );
+            opacity: 0;
+            transition: opacity 0.25s ease;
+            pointer-events: none;
+            z-index: 2;
+            mix-blend-mode: overlay;
+        }
+
+        .btn::after {
+            content: '';
+            position: absolute;
+            inset: -1px;
+            border-radius: 17px;
+            background: radial-gradient(
+                circle 80px at var(--mx, 50%) var(--my, 50%),
+                rgba(255, 255, 255, 0.15),
+                transparent 60%
+            );
+            opacity: 0;
+            transition: opacity 0.25s ease;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .btn:hover {
+            animation-play-state: paused;
+        }
+
+        .btn:hover::before,
+        .btn:hover::after {
+            opacity: 1;
+        }
+
+        .btn-primary {
+            background: var(--white);
+            color: var(--black);
+        }
+
+        .btn-primary:hover {
+            animation: glow 3s ease-in-out infinite;
+        }
+
+        .btn-text {
+            display: inline-block;
+            position: relative;
+            z-index: 3;
+            transition: transform 0.1s ease-out;
+        }
+
+        /* =========== 3D CANVAS =========== */
+        #canvas-container {
+            flex: 1;
+            height: 80vh;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #canvas-container {
+            position: relative;
+        }
+
+        #canvas-container canvas {
+            border-radius: 24px;
+            animation: borderGlow 3s ease-in-out infinite;
+        }
+
+        #model-labels {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        .model-label {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transform: translate(-50%, -100%) translateY(8px);
+            padding-bottom: 12px;
+            opacity: 0;
+            transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.23, 1, 0.32, 1);
+            pointer-events: none;
+        }
+
+        .model-label.visible {
+            opacity: 1;
+            transform: translate(-50%, -100%) translateY(0);
+        }
+
+        .model-label .label-line {
+            width: 1px;
+            height: 20px;
+            background: linear-gradient(to bottom, rgba(255,255,255,0.4), transparent);
+            position: relative;
+        }
+
+        .model-label .label-line::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 3px;
+            height: 3px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.6);
+        }
+
+        .model-label .label-text {
+            font-family: 'Montserrat', sans-serif;
+            font-weight: 600;
+            font-size: 0.7rem;
+            color: var(--white);
+            background: rgba(0,0,0,0.75);
+            backdrop-filter: blur(8px);
+            padding: 0.35rem 0.8rem;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.15);
+            white-space: nowrap;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+        }
+
+        .model-label .label-text small {
+            color: var(--gray);
+            font-weight: 500;
+            font-size: 0.6rem;
+            display: block;
+            text-align: center;
+            margin-top: 2px;
+        }
+
+        /* =========== FEATURES =========== */
+        .features {
+            padding: 8rem 5%;
+            background: linear-gradient(180deg, var(--black) 0%, #0a0a0a 100%);
+        }
+
+        .section-title {
+            font-size: 3rem;
+            font-weight: 800;
+            text-align: center;
+            margin-bottom: 4rem;
+            letter-spacing: -2px;
+        }
+
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .feature-card {
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 24px;
+            padding: 2.5rem 2rem;
+            text-align: center;
+            transition: box-shadow 0.4s ease,
+                        border-color 0.4s ease,
+                        background 0.4s ease;
+            animation: borderGlow 3s ease-in-out infinite;
+            animation-delay: calc(var(--i) * 0.5s);
+            background: rgba(255, 255, 255, 0.02);
+            backdrop-filter: blur(10px);
+            perspective: 1200px;
+            transform-style: preserve-3d;
+            cursor: default;
+        }
+
+        .feature-card-inner {
+            transform-style: preserve-3d;
+            transition: transform 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+        }
+
+        .feature-card:hover {
+            border-color: var(--white);
+            box-shadow: 0 30px 80px rgba(255, 255, 255, 0.15);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .feature-card:hover .feature-card-inner {
+            transform: translateZ(20px);
+        }
+
+        .feature-icon {
+            width: 56px;
+            height: 56px;
+            margin: 0 auto 1.5rem;
+            color: var(--white);
+            opacity: 0.9;
+            transform: translateZ(10px);
+        }
+
+        .feature-icon svg {
+            width: 100%;
+            height: 100%;
+            stroke: currentColor;
+            fill: none;
+            stroke-width: 1.5;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .feature-card h3 {
+            font-size: 1.4rem;
+            margin-bottom: 0.8rem;
+            font-weight: 700;
+            transform: translateZ(5px);
+        }
+
+        .feature-card p {
+            color: var(--gray);
+            font-weight: 500;
+            font-size: 0.95rem;
+            line-height: 1.7;
+        }
+
+        .feature-details {
+            max-height: 0;
+            opacity: 0;
+            overflow: hidden;
+            transition: max-height 0.5s cubic-bezier(0.23, 1, 0.32, 1),
+                        opacity 0.4s ease,
+                        margin 0.4s ease;
+            margin-top: 0;
+            transform: translateZ(8px);
+        }
+
+        .feature-details ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .feature-details li {
+            color: rgba(255, 255, 255, 0.55);
+            font-weight: 500;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            padding: 0.4rem 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        .feature-details li:last-child {
+            border-bottom: none;
+        }
+
+        .feature-details li::before {
+            content: '';
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            background: var(--white);
+            flex-shrink: 0;
+            opacity: 0.4;
+        }
+
+        .feature-card:hover .feature-details {
+            max-height: 300px;
+            opacity: 1;
+            margin-top: 1.2rem;
+        }
+
+        .feature-card:hover .feature-details li {
+            animation: detailSlideIn 0.4s ease forwards;
+            opacity: 0;
+            transform: translateY(8px);
+        }
+
+        .feature-card:hover .feature-details li:nth-child(1) { animation-delay: 0.05s; }
+        .feature-card:hover .feature-details li:nth-child(2) { animation-delay: 0.1s; }
+        .feature-card:hover .feature-details li:nth-child(3) { animation-delay: 0.15s; }
+
+        @keyframes detailSlideIn {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* =========== SPECS (TABLE) =========== */
+        .specs {
+            padding: 8rem 5%;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .specs-content {
+            max-width: 1100px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4rem;
+            align-items: center;
+        }
+
+        .specs-list {
+            list-style: none;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 24px;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.02);
+            backdrop-filter: blur(10px);
+            padding: 0;
+            font-size: 1.15rem;
+        }
+
+        .specs-list li {
+            padding: 1.3rem 2rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background 0.3s;
+        }
+
+        .specs-list li:last-child {
+            border-bottom: none;
+        }
+
+        .specs-list li:hover {
+            background: rgba(255, 255, 255, 0.04);
+        }
+
+        .specs-list li span:first-child {
+            color: var(--gray);
+            font-weight: 500;
+        }
+
+        .specs-list li span:last-child {
+            font-weight: 700;
+            text-align: right;
+        }
+
+        .specs-description {
+            color: var(--gray);
+            font-size: 1.1rem;
+            margin-bottom: 2rem;
+            font-weight: 500;
+            line-height: 1.8;
+        }
+
+        /* =========== FOOTER =========== */
+        footer {
+            padding: 3rem 5%;
+            text-align: center;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            color: var(--gray);
+            font-weight: 500;
+            font-size: 0.9rem;
+        }
+
+        footer a {
+            color: var(--gray);
+            text-decoration: none;
+            margin: 0 1rem;
+            transition: color 0.3s;
+            font-size: 0.85rem;
+        }
+
+        footer a:hover {
+            color: var(--white);
+        }
+
+        /* =========== RESPONSIVE =========== */
+        @media (max-width: 968px) {
+            .hero {
+                flex-direction: column;
+                text-align: center;
+                padding-top: 120px;
+            }
+
+            .hero h1 {
+                font-size: 2.5rem;
+            }
+
+            .hero p {
+                margin: 0 auto 2.5rem;
+            }
+
+            .cta-container {
+                justify-content: center;
+            }
+
+            #canvas-container {
+                height: 50vh;
+                width: 100%;
+                margin-top: 3rem;
+            }
+
+            .specs-content {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-links {
+                display: none;
+            }
+
+            .section-title {
+                font-size: 2.2rem;
+            }
+        }
+
+        /* =========== LOADER =========== */
+        .loader {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--black);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            transition: opacity 0.6s ease;
+        }
+
+        .loader.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .loader-text {
+            font-size: 2rem;
+            font-weight: 800;
+            animation: textGlow 1.5s ease-in-out infinite;
+            letter-spacing: 4px;
+        }
+
+        /* Animated background grid */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(255, 255, 255, 0.015) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.015) 1px, transparent 1px);
+            background-size: 60px 60px;
+            pointer-events: none;
+            z-index: 0;
+            animation: gridShift 30s linear infinite;
+        }
+
+        @keyframes gridShift {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(-60px, -60px); }
+        }
+
+        /* Ambient cursor glow on hero */
+        .hero-ambient {
+            position: absolute;
+            width: 400px;
+            height: 400px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255,255,255,0.04) 0%, transparent 70%);
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            transition: opacity 0.3s;
+            opacity: 0;
+            z-index: 1;
+        }
+
+        .hero:hover .hero-ambient {
+            opacity: 1;
+        }
+
+        /* =========== SCROLL REVEAL =========== */
+        .reveal {
+            opacity: 0;
+            transform: translateY(40px);
+            transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        .reveal.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .reveal-left {
+            opacity: 0;
+            transform: translateX(-50px);
+            transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        .reveal-left.visible {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        .reveal-right {
+            opacity: 0;
+            transform: translateX(50px);
+            transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        .reveal-right.visible {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        .reveal-scale {
+            opacity: 0;
+            transform: scale(0.85);
+            transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        .reveal-scale.visible {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .reveal-stagger > * {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        .reveal-stagger.visible > * {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .reveal-stagger.visible > *:nth-child(1) { transition-delay: 0s; }
+        .reveal-stagger.visible > *:nth-child(2) { transition-delay: 0.08s; }
+        .reveal-stagger.visible > *:nth-child(3) { transition-delay: 0.16s; }
+        .reveal-stagger.visible > *:nth-child(4) { transition-delay: 0.24s; }
+        .reveal-stagger.visible > *:nth-child(5) { transition-delay: 0.32s; }
+        .reveal-stagger.visible > *:nth-child(6) { transition-delay: 0.4s; }
+
+        /* Section divider animation */
+        .section-divider {
+            width: 40px;
+            height: 3px;
+            background: var(--white);
+            margin: 0 auto 1.5rem;
+            border-radius: 3px;
+            opacity: 0.3;
+            transition: all 0.5s ease;
+        }
+
+        .section-divider.lit {
+            opacity: 1;
+            box-shadow: 0 0 15px rgba(255,255,255,0.5);
+            width: 80px;
+        }
+
+        /* =========== LOADER =========== */
+        .loader {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--black);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            transition: opacity 0.6s ease;
+        }
+
+        .loader.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .loader-text {
+            font-size: 2rem;
+            font-weight: 800;
+            animation: textGlow 1.5s ease-in-out infinite;
+            letter-spacing: 4px;
+        }
+
+        /* Selection color */
+        ::selection {
+            background: rgba(255, 255, 255, 0.2);
+            color: var(--white);
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div class="loader" id="loader">
+        <div class="loader-text text-glow">IntelliBox</div>
+    </div>
+
+    <!-- Navigation -->
+    <nav>
+        <div class="logo text-glow">IntelliBox</div>
+        <div class="nav-links">
+            <a href="#features">Возможности</a>
+            <a href="#specs">Характеристики</a>
+            <a href="#contact">Контакты</a>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="hero-ambient" id="hero-ambient"></div>
+        <div class="hero-content">
+            <div class="hero-logo-wrap">
+                <div class="hero-logo">
+                    <div class="hero-logo-inner">
+                        <div class="logo-rect">
+                            <span class="logo-initials">IB</span>
+                            <span class="logo-dot logo-dot--right"></span>
+                            <span class="logo-dot logo-dot--left"></span>
+                        </div>
+                    </div>
+                </div>
+                <span class="hero-logo-label">IntelliBox</span>
+            </div>
+            <h1 class="text-glow">Приватный ИИ<br>у вас дома</h1>
+            <p>IntelliBox — это аппаратный хаб для локальной обработки данных с полной интеграцией во все ваши устройства. Ваши данные никогда не покидают сеть.</p>
+            <div class="cta-container">
+                <button class="btn btn-primary glow">
+                    <span class="btn-text">Предзаказать</span>
+                </button>
+                <button class="btn">
+                    <span class="btn-text">Узнать больше</span>
+                </button>
+            </div>
+        </div>
+        <div id="canvas-container">
+            <div id="model-labels">
+                <div class="model-label" data-target="top">
+                    <span class="label-text">NPU 20 TOPS<small>Нейропроцессор</small></span>
+                    <div class="label-line"></div>
+                </div>
+                <div class="model-label" data-target="led">
+                    <span class="label-text">Статус<small>Индикатор активности</small></span>
+                    <div class="label-line"></div>
+                </div>
+                <div class="model-label" data-target="ports">
+                    <span class="label-text">USB-C ×4, Ethernet<small>Интерфейсы</small></span>
+                    <div class="label-line"></div>
+                </div>
+                <div class="model-label" data-target="cooling">
+                    <span class="label-text">Пассивное охлаждение<small>Алюминиевый корпус</small></span>
+                    <div class="label-line"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features Section -->
+    <section class="features" id="features">
+        <div class="section-divider" id="divider-features"></div>
+        <h2 class="section-title text-glow reveal">Возможности</h2>
+        <div class="features-grid reveal-stagger" id="features-grid">
+            <div class="feature-card" style="--i: 0">
+                <div class="feature-card-inner">
+                    <div class="feature-icon">
+                        <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><circle cx="12" cy="16" r="1.2"/></svg>
+                    </div>
+                    <h3>Полная приватность</h3>
+                    <p>Все данные обрабатываются локально. Никакой передачи в облако без вашего контроля.</p>
+                    <div class="feature-details">
+                        <ul>
+                            <li>Аппаратное шифрование AES-256</li>
+                            <li>Физический переключатель отключения микрофона</li>
+                            <li>Zero-trace режим после сессии</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="feature-card" style="--i: 1">
+                <div class="feature-card-inner">
+                    <div class="feature-icon">
+                        <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><line x1="8" y1="22" x2="16" y2="22"/><line x1="12" y1="17" x2="12" y2="22"/></svg>
+                    </div>
+                    <h3>Интеграция с ПК</h3>
+                    <p>Работает с Windows, macOS и Linux. Нативные приложения для всех платформ.</p>
+                    <div class="feature-details">
+                        <ul>
+                            <li>API для кастомной интеграции</li>
+                            <li>Плагины для VS Code, Obsidian, JetBrains</li>
+                            <li>Файловая система как сетевой диск</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="feature-card" style="--i: 2">
+                <div class="feature-card-inner">
+                    <div class="feature-icon">
+                        <svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3" ry="3"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                    </div>
+                    <h3>Мобильные устройства</h3>
+                    <p>iOS и Android приложения с мгновенной синхронизацией через IntelliBox.</p>
+                    <div class="feature-details">
+                        <ul>
+                            <li>Push-уведомления и офлайн-кеш</li>
+                            <li>Поддержка CarPlay и Android Auto</li>
+                            <li>Автоматическая синхронизация по Wi-Fi</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="feature-card" style="--i: 3">
+                <div class="feature-card-inner">
+                    <div class="feature-icon">
+                        <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                    </div>
+                    <h3>Мгновенная работа</h3>
+                    <p>Локальная обработка без задержек. Работает даже без интернета.</p>
+                    <div class="feature-details">
+                        <ul>
+                            <li>Время отклика менее 5 мс</li>
+                            <li>Локальный LLM до 13B параметров</li>
+                            <li>Аппаратный NPU 20 TOPS</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="feature-card" style="--i: 4">
+                <div class="feature-card-inner">
+                    <div class="feature-icon">
+                        <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    </div>
+                    <h3>Анонимизация данных</h3>
+                    <p>Автоматическое удаление персональных данных перед отправкой в облако.</p>
+                    <div class="feature-details">
+                        <ul>
+                            <li>NLP-фильтр PII (имена, адреса, номера)</li>
+                            <li>On-device дифференциальная приватность</li>
+                            <li>Настраиваемые политики анонимизации</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="feature-card" style="--i: 5">
+                <div class="feature-card-inner">
+                    <div class="feature-icon">
+                        <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="2" ry="2"/><line x1="6" y1="7" x2="6" y2="7.01"/><line x1="10" y1="7" x2="18" y2="7"/><line x1="6" y1="11" x2="6" y2="11.01"/><line x1="10" y1="11" x2="18" y2="11"/><line x1="6" y1="15" x2="6" y2="15.01"/><line x1="10" y1="15" x2="18" y2="15"/><line x1="6" y1="19" x2="18" y2="19"/></svg>
+                    </div>
+                    <h3>Для бизнеса</h3>
+                    <p>Соответствие GDPR, HIPAA и другим стандартам безопасности.</p>
+                    <div class="feature-details">
+                        <ul>
+                            <li>Аудит-лог всех операций</li>
+                            <li>RBAC с SSO через SAML / OIDC</li>
+                            <li>Выделенные инстансы для Enterprise</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Specs Section -->
+    <section class="specs" id="specs">
+        <div class="section-divider" id="divider-specs"></div>
+        <h2 class="section-title text-glow reveal">Характеристики</h2>
+        <div class="specs-content">
+            <ul class="specs-list reveal-left">
+                <li>
+                    <span>Процессор</span>
+                    <span>ARM Cortex-A78, 8 ядер</span>
+                </li>
+                <li>
+                    <span>Память</span>
+                    <span>16 GB RAM</span>
+                </li>
+                <li>
+                    <span>Хранилище</span>
+                    <span>512 GB NVMe SSD</span>
+                </li>
+                <li>
+                    <span>Сеть</span>
+                    <span>Wi-Fi 6E, Gigabit Ethernet</span>
+                </li>
+                <li>
+                    <span>Порты</span>
+                    <span>4× USB-C, 2× USB-A</span>
+                </li>
+                <li>
+                    <span>Питание</span>
+                    <span>65W USB-C PD</span>
+                </li>
+            </ul>
+            <div class="reveal-right">
+                <p class="specs-description">
+                    IntelliBox создан для тех, кто ценит приватность и производительность. 
+                    Компактный корпус из алюминия с пассивным охлаждением.
+                </p>
+                <button class="btn btn-primary glow">
+                    <span class="btn-text">Скачать спецификацию</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer id="contact" class="reveal reveal-scale">
+        <p>&copy; 2024 IntelliBox. Все права защищены.</p>
+        <p style="margin-top: 1rem;">
+            <a href="#">Политика конфиденциальности</a>
+            <a href="#">Условия использования</a>
+        </p>
+    </footer>
+
+    <script>
+        // ===========================
+        // PAGE LOAD — BOUNCE ENTER
+        // ===========================
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                document.getElementById('loader').classList.add('hidden');
+            }, 800);
+        });
+
+        // ===========================
+        // BUTTON 3D HOVER EFFECT
+        // ===========================
+        const buttons = document.querySelectorAll('.btn');
+
+        buttons.forEach(btn => {
+            const text = btn.querySelector('.btn-text');
+
+            btn.addEventListener('mousemove', (e) => {
+                const rect = btn.getBoundingClientRect();
+                const x = (e.clientX - rect.left) / rect.width;
+                const y = (e.clientY - rect.top) / rect.height;
+
+                // 3D tilt
+                const tiltX = (y - 0.5) * -18;
+                const tiltY = (x - 0.5) * 18;
+
+                btn.style.transform = `perspective(600px) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`;
+                btn.style.setProperty('--mx', `${x * 100}%`);
+                btn.style.setProperty('--my', `${y * 100}%`);
+
+                // Text offset toward cursor
+                const dx = (x - 0.5) * 6;
+                const dy = (y - 0.5) * -4;
+                text.style.transform = `translateX(${dx}px) translateY(${dy}px)`;
+            });
+
+            btn.addEventListener('mouseleave', () => {
+                btn.style.transform = 'perspective(600px) rotateX(0deg) rotateY(0deg)';
+                btn.style.setProperty('--mx', '50%');
+                btn.style.setProperty('--my', '50%');
+                text.style.transform = 'translateX(0) translateY(0)';
+            });
+        });
+
+        // ===========================
+        // SCROLL REVEAL (IntersectionObserver)
+        // ===========================
+        const revealObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                    // Animate section divider when section title appears
+                    const divider = entry.target.closest('section')?.querySelector('.section-divider');
+                    if (divider && !divider.classList.contains('lit')) {
+                        setTimeout(() => divider.classList.add('lit'), 200);
+                    }
+                    revealObserver.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.15, rootMargin: '0px 0px -50px 0px' });
+
+        document.querySelectorAll('.reveal, .reveal-left, .reveal-right, .reveal-scale, .reveal-stagger')
+            .forEach(el => revealObserver.observe(el));
+
+        // ===========================
+        // AMBIENT GLOW ON HERO
+        // ===========================
+        const heroSection = document.querySelector('.hero');
+        const ambientGlow = document.getElementById('hero-ambient');
+        if (heroSection && ambientGlow) {
+            heroSection.addEventListener('mousemove', (e) => {
+                const rect = heroSection.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                ambientGlow.style.left = x + 'px';
+                ambientGlow.style.top = y + 'px';
+            });
+        }
+
+        // ===========================
+        // FEATURE CARD 3D MOUSE TRACKING
+        // ===========================
+        const featureCards = document.querySelectorAll('.feature-card');
+
+        featureCards.forEach(card => {
+            card.addEventListener('mousemove', (e) => {
+                const rect = card.getBoundingClientRect();
+                const x = (e.clientX - rect.left) / rect.width;
+                const y = (e.clientY - rect.top) / rect.height;
+
+                const tiltX = (y - 0.5) * -16;
+                const tiltY = (x - 0.5) * 16;
+
+                card.style.setProperty('--mx', `${x * 100}%`);
+                card.style.setProperty('--my', `${y * 100}%`);
+                card.style.transform = `perspective(1200px) rotate3d(1, 1, 0, ${(tiltX + tiltY) * 0.5}deg) scale(1.07)`;
+            });
+
+            card.addEventListener('mouseleave', () => {
+                card.style.transition = 'transform 0.4s cubic-bezier(0.23, 1, 0.32, 1)';
+                card.style.transform = '';
+                setTimeout(() => { card.style.transition = ''; }, 500);
+            });
+        });
+
+        // ===========================
+        // 3D MODEL — Mac Mini Style
+        // ===========================
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x000000);
+
+        const camera = new THREE.PerspectiveCamera(
+            45,
+            container.clientWidth / container.clientHeight,
+            0.1,
+            1000
+        );
+        camera.position.set(4.5, 3.5, 6);
+        camera.lookAt(0, 0.2, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.2;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        // Controls
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 1.8;
+        controls.minDistance = 3;
+        controls.maxDistance = 12;
+        controls.enablePan = false;
+
+        // ========== MAC MINI MODEL ==========
+        const macMini = new THREE.Group();
+
+        // Helper: rounded rectangle shape
+        function roundedRectShape(w, h, r) {
+            const shape = new THREE.Shape();
+            const w2 = w / 2, h2 = h / 2;
+            const cr = Math.min(r, w2, h2);
+            shape.moveTo(-w2 + cr, -h2);
+            shape.lineTo(w2 - cr, -h2);
+            shape.quadraticCurveTo(w2, -h2, w2, -h2 + cr);
+            shape.lineTo(w2, h2 - cr);
+            shape.quadraticCurveTo(w2, h2, w2 - cr, h2);
+            shape.lineTo(-w2 + cr, h2);
+            shape.quadraticCurveTo(-w2, h2, -w2, h2 - cr);
+            shape.lineTo(-w2, -h2 + cr);
+            shape.quadraticCurveTo(-w2, -h2, -w2 + cr, -h2);
+            return shape;
+        }
+
+        // --- Main body (silver aluminum) ---
+        const bodyShape = roundedRectShape(3.0, 3.0, 0.5);
+        const bodyExtrude = {
+            depth: 0.55,
+            bevelEnabled: true,
+            bevelThickness: 0.06,
+            bevelSize: 0.03,
+            bevelSegments: 10
+        };
+        const bodyGeo = new THREE.ExtrudeGeometry(bodyShape, bodyExtrude);
+        bodyGeo.translate(0, 0, -0.275);
+        bodyGeo.rotateX(-Math.PI / 2);
+
+        const bodyMat = new THREE.MeshStandardMaterial({
+            color: 0xd4d4d4,
+            metalness: 0.88,
+            roughness: 0.3,
+            envMapIntensity: 1.0,
+        });
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        body.position.y = 0.275;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        macMini.add(body);
+
+        // --- Top plate (slightly recessed, glossy) ---
+        const topShape = roundedRectShape(2.7, 2.7, 0.4);
+        const topExtrude = {
+            depth: 0.02,
+            bevelEnabled: true,
+            bevelThickness: 0.01,
+            bevelSize: 0.005,
+            bevelSegments: 4
+        };
+        const topGeo = new THREE.ExtrudeGeometry(topShape, topExtrude);
+        topGeo.translate(0, 0, -0.01);
+        topGeo.rotateX(-Math.PI / 2);
+
+        const topMat = new THREE.MeshStandardMaterial({
+            color: 0xc8c8c8,
+            metalness: 0.95,
+            roughness: 0.15,
+            envMapIntensity: 1.2,
+        });
+        const topPlate = new THREE.Mesh(topGeo, topMat);
+        topPlate.position.y = 0.55;
+        macMini.add(topPlate);
+
+        // --- Center glossy black circle (like new Mac Mini top) ---
+        const centerGeo = new THREE.CircleGeometry(1.1, 48);
+        const centerMat = new THREE.MeshStandardMaterial({
+            color: 0x0a0a0a,
+            metalness: 0.3,
+            roughness: 0.08,
+        });
+        const centerCircle = new THREE.Mesh(centerGeo, centerMat);
+        centerCircle.rotation.x = -Math.PI / 2;
+        centerCircle.position.y = 0.561;
+        macMini.add(centerCircle);
+
+        // Center circle glow ring
+        const ringGeo = new THREE.RingGeometry(1.05, 1.1, 48);
+        const ringMat = new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.08,
+            side: THREE.DoubleSide,
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.562;
+        macMini.add(ring);
+
+        // --- LED indicator (front) ---
+        const ledGeo = new THREE.CircleGeometry(0.065, 16);
+        const ledMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            emissive: 0xffffff,
+            emissiveIntensity: 1,
+            metalness: 0,
+            roughness: 0,
+        });
+        const ledMesh = new THREE.Mesh(ledGeo, ledMat);
+        ledMesh.position.set(0, 0.08, 1.52);
+        macMini.add(ledMesh);
+
+        const ledGlowGeo = new THREE.CircleGeometry(0.1, 16);
+        const ledGlowMat = new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.3,
+            side: THREE.DoubleSide,
+        });
+        const ledGlow = new THREE.Mesh(ledGlowGeo, ledGlowMat);
+        ledGlow.position.set(0, 0.08, 1.52);
+        macMini.add(ledGlow);
+
+        // LED point light
+        const ledLight = new THREE.PointLight(0xffffff, 0.5, 3);
+        ledLight.position.set(0, 0.3, 1.6);
+        macMini.add(ledLight);
+
+        // --- Ports on back side ---
+        function makePort(w, h, d, x, y, z, color) {
+            const pGeo = new THREE.BoxGeometry(w, h, d);
+            const pMat = new THREE.MeshStandardMaterial({
+                color: color || 0x222222,
+                metalness: 0.6,
+                roughness: 0.4,
+            });
+            const port = new THREE.Mesh(pGeo, pMat);
+            port.position.set(x, y, z);
+            port.castShadow = false;
+            return port;
+        }
+
+        // USB-C ports
+        const portPositions = [-0.8, -0.3, 0.2, 0.7];
+        portPositions.forEach((x, i) => {
+            const port = makePort(0.06, 0.08, 0.04, x, 0.12, -1.51);
+            macMini.add(port);
+        });
+
+        // Ethernet port
+        const eth = makePort(0.06, 0.12, 0.05, -1.1, 0.08, -1.51, 0x333333);
+        macMini.add(eth);
+
+        // Power port (USB-C)
+        const pwr = makePort(0.06, 0.08, 0.05, 1.1, 0.12, -1.51);
+        macMini.add(pwr);
+
+        // --- Bottom base (dark, slightly larger) ---
+        const baseShape = roundedRectShape(3.1, 3.1, 0.5);
+        const baseExtrude = {
+            depth: 0.08,
+            bevelEnabled: true,
+            bevelThickness: 0.02,
+            bevelSize: 0.01,
+            bevelSegments: 4
+        };
+        const baseGeo = new THREE.ExtrudeGeometry(baseShape, baseExtrude);
+        baseGeo.translate(0, 0, -0.04);
+        baseGeo.rotateX(-Math.PI / 2);
+        const baseMat = new THREE.MeshStandardMaterial({
+            color: 0x111111,
+            metalness: 0.2,
+            roughness: 0.8,
+        });
+        const base = new THREE.Mesh(baseGeo, baseMat);
+        base.position.y = -0.005;
+        macMini.add(base);
+
+        scene.add(macMini);
+
+        // Center the group at origin
+        macMini.position.y = 0;
+
+        // ========== GROUND / REFLECTION PLANE ==========
+        const groundGeo = new THREE.PlaneGeometry(10, 10);
+        const groundMat = new THREE.MeshStandardMaterial({
+            color: 0x000000,
+            metalness: 0,
+            roughness: 1,
+            transparent: true,
+            opacity: 0.3,
+        });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = -0.01;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // ========== LIGHTING ==========
+        const ambientLight = new THREE.AmbientLight(0x404060, 0.6);
+        scene.add(ambientLight);
+
+        // Key light (warm, from top-right)
+        const keyLight = new THREE.DirectionalLight(0xffffff, 1.5);
+        keyLight.position.set(5, 8, 5);
+        keyLight.castShadow = true;
+        keyLight.shadow.mapSize.width = 1024;
+        keyLight.shadow.mapSize.height = 1024;
+        scene.add(keyLight);
+
+        // Fill light (cool, from left)
+        const fillLight = new THREE.DirectionalLight(0x8888ff, 0.6);
+        fillLight.position.set(-4, 3, -2);
+        scene.add(fillLight);
+
+        // Rim light (from behind)
+        const rimLight = new THREE.DirectionalLight(0xffffff, 0.4);
+        rimLight.position.set(0, 2, -6);
+        scene.add(rimLight);
+
+        // Top spot
+        const topLight = new THREE.PointLight(0xffffff, 0.3, 10);
+        topLight.position.set(0, 6, 0);
+        scene.add(topLight);
+
+        // ========== 3D LABEL POSITIONS ==========
+        const labelPositions = {
+            top:    new THREE.Vector3(0, 0.65, 0),
+            led:    new THREE.Vector3(0, 0.15, 1.7),
+            ports:  new THREE.Vector3(0, 0.2, -1.8),
+            cooling: new THREE.Vector3(1.7, 0.2, 0),
+        };
+
+        const labelEls = document.querySelectorAll('.model-label');
+        const labelContainer = document.getElementById('model-labels');
+
+        function updateLabels() {
+            const rect = container.getBoundingClientRect();
+            let anyVisible = false;
+
+            labelEls.forEach(el => {
+                const key = el.dataset.target;
+                const worldPos = labelPositions[key];
+                if (!worldPos) return;
+
+                const vec = worldPos.clone();
+                vec.applyMatrix4(macMini.matrixWorld);
+                vec.project(camera);
+
+                const x = (vec.x * 0.5 + 0.5) * rect.width;
+                const y = (-vec.y * 0.5 + 0.5) * rect.height;
+
+                const behindCamera = vec.z > 1;
+                const onScreen = x >= -50 && x <= rect.width + 50 && y >= -50 && y <= rect.height + 50;
+
+                if (!behindCamera && onScreen) {
+                    el.style.left = x + 'px';
+                    el.style.top = y + 'px';
+                    el.classList.add('visible');
+                    anyVisible = true;
+                } else {
+                    el.classList.remove('visible');
+                }
+            });
+
+            labelContainer.style.opacity = anyVisible ? '1' : '0';
+        }
+
+        // ========== ANIMATION ==========
+        let time = 0;
+        function animate() {
+            requestAnimationFrame(animate);
+            time += 0.015;
+
+            // Pulsing LED
+            const pulse = 0.4 + Math.sin(time * 2) * 0.6;
+            ledMat.emissiveIntensity = pulse;
+            ledLight.intensity = pulse * 0.8;
+            ledGlowMat.opacity = 0.1 + Math.sin(time * 2) * 0.15;
+
+            // Subtle body glow pulse
+            const ringPulse = 0.05 + Math.sin(time) * 0.03;
+            ringMat.opacity = ringPulse;
+
+            controls.update();
+            updateLabels();
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        // ========== RESIZE ==========
+        window.addEventListener('resize', () => {
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+            renderer.setSize(width, height);
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+        });
+
+        // ========== SMOOTH SCROLL ==========
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                }
+            });
+        });
+
+        // ========== PAUSE ROTATION ON HOVER ==========
+        controls.addEventListener('start', () => {
+            controls.autoRotate = false;
+        });
+        controls.addEventListener('end', () => {
+            setTimeout(() => {
+                controls.autoRotate = true;
+            }, 2000);
+        });
+    </script>
+</body>
+</html>
